@@ -13,6 +13,7 @@ import { isServiceRoleConfigured } from "@/lib/audit";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
 import { requireRole } from "@/lib/auth/require-role";
 import { ROLE_RANK } from "@/lib/auth/types";
+import { CONTAGEM_ZERADA, somarContagens } from "@/lib/metrics/follows";
 import { carregarFollows } from "@/lib/metrics/follows-carga";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -77,13 +78,11 @@ export async function GET(req: NextRequest): Promise<Response> {
       numero: String(s.phone_number ?? "").replace(/\D/g, "").slice(-4),
       contato: i.contact_id ? contatos.get(i.contact_id) ?? null : null,
     })));
-    const contagemDe = (id: string) => filas.get(id)?.contagem;
-    const soma = (campo: keyof NonNullable<ReturnType<typeof contagemDe>>) => numeros.reduce((t, s) => t + (contagemDe(s.id as string)?.[campo] ?? 0), 0);
     const ordem = (a: { esperando_desde: string }, b: { esperando_desde: string }) => a.esperando_desde.localeCompare(b.esperando_desde);
     return {
       user_id: userId,
       nome: nomes.get(userId) ?? "Sem nome",
-      contagem: { devidos_hoje: soma("devidos_hoje"), feitos_hoje: soma("feitos_hoje"), feitos_sem_resposta: soma("feitos_sem_resposta"), retornos_a_quem_respondeu: soma("retornos_a_quem_respondeu"), respostas_a_follow: soma("respostas_a_follow"), responder_agora: soma("responder_agora") },
+      contagem: somarContagens(numeros.map((n) => filas.get(n.id as string)?.contagem ?? CONTAGEM_ZERADA)),
       responder_agora: itens.filter((i) => i.toque === "responder_agora").sort(ordem),
       follows: itens.filter((i) => i.toque.startsWith("D+")).sort(ordem),
       encerrar: itens.filter((i) => i.toque === "encerrar").sort(ordem),

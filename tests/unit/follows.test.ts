@@ -18,6 +18,18 @@ describe("calcularFollows", () => {
     expect(f.contagem.responder_agora).toBe(2);
   });
 
+  it("marca atrasado o follow devido ontem e some depois de um dia de atraso", () => {
+    const a = fila([msg("a", "outbound", "2026-11-25T15:00:00Z")], "2026-11-28").itens[0];
+    expect(a?.toque).toBe("D+2");
+    expect(a?.atrasado).toBe(true);
+    expect(fila([msg("a", "outbound", "2026-11-26T15:00:00Z")], "2026-11-28").itens[0]?.atrasado).toBe(false);
+  });
+
+  it("Responder agora olha só os últimos 7 dias", () => {
+    expect(fila([msg("a", "outbound", "2026-11-10T15:00:00Z"), msg("a", "inbound", "2026-11-18T15:00:00Z", "oi")], "2026-11-28").itens).toHaveLength(0);
+    expect(fila([msg("a", "outbound", "2026-11-10T15:00:00Z"), msg("a", "inbound", "2026-11-22T15:00:00Z", "oi")], "2026-11-28").itens).toHaveLength(1);
+  });
+
   it("deixa de fora recusa e resposta automática", () => {
     const f = fila([
       msg("a", "outbound", "2026-11-25T15:00:00Z"), msg("a", "inbound", "2026-11-27T15:00:00Z", "Não, obrigado"),

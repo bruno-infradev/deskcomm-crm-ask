@@ -15,6 +15,7 @@ interface Item {
   esperando_desde: string;
   previa: string | null;
   sugestao?: string;
+  atrasado?: boolean;
   numero: string;
   contato: { nome: string; telefone: string | null } | null;
 }
@@ -25,6 +26,8 @@ interface Contagem {
   retornos_a_quem_respondeu: number;
   respostas_a_follow: number;
   responder_agora: number;
+  sem_retorno_mais_1h: number;
+  atrasados: number;
 }
 interface Vendedor {
   user_id: string;
@@ -47,7 +50,8 @@ function ha(iso: string): string {
 }
 
 function Linha({ item }: { item: Item }) {
-  const rotulo = item.toque === "responder_agora" ? "Responder agora" : item.toque === "encerrar" ? "Encerrar" : item.toque;
+  const base = item.toque === "responder_agora" ? "Responder agora" : item.toque === "encerrar" ? "Encerrar" : item.toque;
+  const rotulo = item.atrasado ? `${base} · atrasado` : base;
   return (
     <li className="flex flex-col gap-0.5 border-t py-2 text-sm" data-testid={`follow-${item.toque}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -108,7 +112,7 @@ export function FollowsClient() {
           <CardHeader>
             <CardTitle>{v.nome}</CardTitle>
             <p className="text-xs text-muted-foreground tabular-nums" data-testid="contador-follows">
-              Responder agora: {v.contagem.responder_agora} · Follows devidos: {v.contagem.devidos_hoje} · Feitos hoje: {v.contagem.feitos_hoje} ({v.contagem.feitos_sem_resposta} insistências, {v.contagem.retornos_a_quem_respondeu} retornos) · Respostas a follow: {v.contagem.respostas_a_follow}
+              Responder agora: {v.contagem.responder_agora} · Follows devidos: {v.contagem.devidos_hoje} ({v.contagem.atrasados} atrasados) · Feitos hoje: {v.contagem.feitos_hoje} ({v.contagem.feitos_sem_resposta} insistências, {v.contagem.retornos_a_quem_respondeu} retornos) · Respostas a follow: {v.contagem.respostas_a_follow}
             </p>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
