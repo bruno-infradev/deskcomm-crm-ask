@@ -27,11 +27,13 @@ import {
   type VendaDoDia,
 } from "@/lib/metrics/resultado-comercial";
 import { abordagensNovasDoDia, estatisticaDeCadencia } from "@/lib/channels/cadencia-abordagem";
+import { carregarFollows } from "@/lib/metrics/follows-carga";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 const META_PADRAO = 30;
+const ZERO_FOLLOWS = { devidos_hoje: 0, feitos_hoje: 0, feitos_sem_resposta: 0, retornos_a_quem_respondeu: 0, respostas_a_follow: 0, responder_agora: 0 };
 const FUSO_SP = "-03:00"; // São Paulo sem horário de verão desde 2019
 const PAGINA = 1000;
 const MAX_PAGINAS = 50;
@@ -237,6 +239,11 @@ export async function GET(req: NextRequest): Promise<Response> {
     novasPorSessao.set(id, r.leitura === "ok" ? r.instantes : []);
   }
 
+  // Follows (T-20261128-001): devidos, feitos e respostas a follow por vendedor e por número; só leitura.
+  const carga = await carregarFollows(admin, { orgId, dia, idsSessoes });
+  if (!carga.ok) return fail("internal_error", carga.erro, 500, { requestId });
+  const contagemFollow = (id: string) => carga.dados.filas.get(id)?.contagem ?? ZERO_FOLLOWS;
+
   const doVendedorIds = (userId: string) => sessoesDosVendedores.filter((s) => donoDaSessao.get(s.id as string) === userId).map((s) => s.id as string);
   const vendedores = idsVendedores.map((userId) => {
     const doVendedor = sessoesDosVendedores.filter((s) => donoDaSessao.get(s.id as string) === userId);
@@ -272,6 +279,20 @@ export async function GET(req: NextRequest): Promise<Response> {
         ? new Date(horaDaMeta).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })
         : null,
       por_hora: abordagemPorHora(linhas.filter((l) => idsDele.has(l.channel_session_id))),
+      follows: doVendedor.reduce(
+        (t, s) => {
+          const c = contagemFollow(s.id as string);
+          return {
+            devidos_hoje: t.devidos_hoje + c.devidos_hoje,
+            feitos_hoje: t.feitos_hoje + c.feitos_hoje,
+            feitos_sem_resposta: t.feitos_sem_resposta + c.feitos_sem_resposta,
+            retornos_a_quem_respondeu: t.retornos_a_quem_respondeu + c.retornos_a_quem_respondeu,
+            respostas_a_follow: t.respostas_a_follow + c.respostas_a_follow,
+            responder_agora: t.responder_agora + c.responder_agora,
+          };
+        },
+        ZERO_FOLLOWS,
+      ),
       cadencia: estatisticaDeCadencia(doVendedor.flatMap((s) => novasPorSessao.get(s.id as string) ?? []), agoraCad),
       numeros: doVendedor.map((s) => {
         const saidaDoNumero = saida.filter((l) => l.channel_session_id === s.id);
@@ -281,6 +302,7 @@ export async function GET(req: NextRequest): Promise<Response> {
           final: String(s.phone_number ?? "").replace(/\D/g, "").slice(-4),
           abordados: new Set(saidaDoNumero.map((l) => l.contact_id as string)).size,
           mensagens_enviadas: saidaDoNumero.length,
+          follows: contagemFollow(s.id as string),
           cadencia: estatisticaDeCadencia(novasPorSessao.get(s.id as string) ?? [], agoraCad),
         };
       }),

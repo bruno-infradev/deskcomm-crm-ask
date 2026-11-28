@@ -919,6 +919,15 @@ export const NAV_CATALOG = [
     sidebar: true,
   },
   {
+    href: "/app/follows",
+    label: "Follow de hoje",
+    description: "Quem responder agora e os follows D+1, D+3 e D+7 do dia, por vendedor.",
+    icon: "ChartBar",
+    group: "analise",
+    section: "Os números do período",
+    sidebar: true,
+  },
+  {
     href: "/app/social-selling",
     label: "Social selling",
     description: "Lançamento diário de mensagens, respostas, WhatsApp, agendamento e no-show, com a semana somada.",
