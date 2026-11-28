@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { AutomaticoCard } from "./AutomaticoCard";
+
 const CAMPOS = [
   { chave: "mensagens_enviadas", rotulo: "Mensagens enviadas" },
   { chave: "respostas", rotulo: "Respostas" },
@@ -118,6 +120,8 @@ export function SocialSellingClient() {
           </div>
         </CardContent>
       </Card>
+
+      <AutomaticoCard dia={dia} />
 
       <Card>
         <CardHeader><CardTitle>Semana de {rotuloDia(semana.inicio)} a {rotuloDia(semana.fim)}</CardTitle></CardHeader>
