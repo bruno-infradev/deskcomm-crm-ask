@@ -10,7 +10,7 @@ const ATUALIZAR_A_CADA_MS = 60 * 1000;
 
 interface Item {
   conversation_id: string;
-  toque: "responder_agora" | "D+1" | "D+3" | "D+7" | "encerrar";
+  toque: "responder_agora" | "D+2" | "D+4" | "D+7" | "encerrar";
   dias_desde_abordagem: number | null;
   esperando_desde: string;
   previa: string | null;

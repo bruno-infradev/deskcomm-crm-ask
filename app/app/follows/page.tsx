@@ -13,7 +13,7 @@ export default async function FollowsPage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Follow de hoje</h1>
         <p className="text-sm text-muted-foreground">
-          Primeiro quem respondeu e está sem retorno, depois os follows D+1, D+3 e D+7 do dia. O CRM não envia nada: você manda a mensagem à mão e nada muda de etapa sozinho.
+          Primeiro quem respondeu e está sem retorno, depois os follows D+2, D+4 e D+7 do dia. O CRM não envia nada: você manda a mensagem à mão e nada muda de etapa sozinho.
         </p>
       </header>
       <FollowsClient />

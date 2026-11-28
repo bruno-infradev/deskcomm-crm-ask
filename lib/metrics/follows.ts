@@ -6,7 +6,7 @@
  * - Conversa individual (sem grupo) de um número com vendedor responsável, lida por `conversation_id`.
  * - "Responder agora": a última mensagem é do lead (sem retorno nosso). Mais antigo primeiro. Ficam fora recusas
  *   ("não, obrigado") e respostas automáticas, separadas por texto.
- * - Follow devido: o lead já foi abordado (1ª saída) e não mandou nada desde então. O toque é D+1, D+3 ou D+7 contados
+ * - Follow devido: o lead já foi abordado (1ª saída) e não mandou nada desde então. O toque é D+2, D+4 ou D+7 contados
  *   do dia da 1ª abordagem; quem já recebeu k follows em dias diferentes está no toque k+1. Aparece no dia do toque
  *   e no dia seguinte (atraso de 1 dia). Depois do D+7 sem resposta sai da fila e vira sugestão "Follow up futuro ou Perdido".
  * - Feito = mensagem nossa no dia a um lead já abordado em dia anterior (mesma conta da análise de 27/11).
@@ -20,8 +20,8 @@ export interface MensagemFollow {
   body: string | null;
 }
 
-export type Toque = "responder_agora" | "D+1" | "D+3" | "D+7" | "encerrar";
-export const OFFSETS_DO_TOQUE = [1, 3, 7] as const;
+export type Toque = "responder_agora" | "D+2" | "D+4" | "D+7" | "encerrar";
+export const OFFSETS_DO_TOQUE = [2, 4, 7] as const;
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const ATRASO_MAXIMO_DIAS = 1;
 const JANELA_RESPONDER_DIAS = 30;

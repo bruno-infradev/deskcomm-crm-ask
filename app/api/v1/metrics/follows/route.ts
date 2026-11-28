@@ -1,6 +1,6 @@
 /**
  * GET /api/v1/metrics/follows — fila "Follow de hoje" por vendedor (T-20261128-001).
- * "Responder agora" no topo, depois os follows D+1/D+3/D+7 devidos e as sugestões de encerrar (Follow up futuro ou Perdido).
+ * "Responder agora" no topo, depois os follows D+2/D+4/D+7 devidos e as sugestões de encerrar (Follow up futuro ou Perdido).
  * Só leitura: nenhuma mensagem sai e nenhum lead muda de etapa. Sessão: vendedor vê só a dele, manager+ vê todos.
  * Bearer do OS: vê todos. A org vem da sessão ou do token, nunca do query.
  */

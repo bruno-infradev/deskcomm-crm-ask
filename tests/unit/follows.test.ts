@@ -26,11 +26,11 @@ describe("calcularFollows", () => {
     expect(f.itens).toHaveLength(0);
   });
 
-  it("marca D+1, D+3 e D+7 pelo dia da 1ª abordagem e avança o toque a cada follow", () => {
-    expect(fila([msg("a", "outbound", "2026-11-27T15:00:00Z")], "2026-11-28").itens[0]?.toque).toBe("D+1");
-    expect(fila([msg("a", "outbound", "2026-11-25T15:00:00Z"), msg("a", "outbound", "2026-11-26T15:00:00Z")], "2026-11-28").itens[0]?.toque).toBe("D+3");
-    expect(fila([msg("a", "outbound", "2026-11-25T15:00:00Z")], "2026-11-26").itens[0]?.toque).toBe("D+1");
-    expect(fila([msg("a", "outbound", "2026-11-21T15:00:00Z"), msg("a", "outbound", "2026-11-22T15:00:00Z"), msg("a", "outbound", "2026-11-24T15:00:00Z")], "2026-11-28").itens[0]?.toque).toBe("D+7");
+  it("marca D+2, D+4 e D+7 pelo dia da 1ª abordagem e avança o toque a cada follow", () => {
+    expect(fila([msg("a", "outbound", "2026-11-26T15:00:00Z")], "2026-11-28").itens[0]?.toque).toBe("D+2");
+    expect(fila([msg("a", "outbound", "2026-11-27T15:00:00Z")], "2026-11-28").itens).toHaveLength(0);
+    expect(fila([msg("a", "outbound", "2026-11-24T15:00:00Z"), msg("a", "outbound", "2026-11-26T15:00:00Z")], "2026-11-28").itens[0]?.toque).toBe("D+4");
+    expect(fila([msg("a", "outbound", "2026-11-21T15:00:00Z"), msg("a", "outbound", "2026-11-23T15:00:00Z"), msg("a", "outbound", "2026-11-25T15:00:00Z")], "2026-11-28").itens[0]?.toque).toBe("D+7");
   });
 
   it("não cobra follow de quem já recebeu mensagem hoje nem de quem respondeu antes", () => {
