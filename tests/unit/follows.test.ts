@@ -18,6 +18,13 @@ describe("calcularFollows", () => {
     expect(f.contagem.responder_agora).toBe(2);
   });
 
+  it("deixa de fora mensagem de 1 caractere, spam com preço ou link e agradecimento solto", () => {
+    for (const texto of ["?", "Brinco mini libélula - ródio Por apenas R$59,00", "Entendi", "Bom dia", "Aviso Claro: sua linha 44988332934 está bloqueada por falta de recarga"]) {
+      expect(fila([msg("a", "outbound", "2026-11-26T15:00:00Z"), msg("a", "inbound", "2026-11-27T15:00:00Z", texto)], "2026-11-28").itens).toHaveLength(0);
+    }
+    expect(fila([msg("a", "outbound", "2026-11-26T15:00:00Z"), msg("a", "inbound", "2026-11-27T15:00:00Z", "Bom dia, qual o valor?")], "2026-11-28").itens).toHaveLength(1);
+  });
+
   it("marca atrasado o follow devido ontem e some depois de um dia de atraso", () => {
     const a = fila([msg("a", "outbound", "2026-11-25T15:00:00Z")], "2026-11-28").itens[0];
     expect(a?.toque).toBe("D+2");

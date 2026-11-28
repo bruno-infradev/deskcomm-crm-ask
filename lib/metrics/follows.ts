@@ -60,7 +60,16 @@ const diffDias = (a: string, b: string): number => Math.round((Date.parse(`${b}T
 
 const RECUSA = /\b(n[aã]o,?\s+(obrigad[oa]|tenho\s+interesse|quero|preciso)|sem\s+interesse|n[aã]o\s+me\s+(chame|envie|mande)|pare\s+de\s+(enviar|mandar)|sair|descadastr)/i;
 const AUTOMATICA = /(mensagem\s+autom[aá]tica|resposta\s+autom[aá]tica|hor[aá]rio\s+de\s+atendimento|fora\s+do\s+hor[aá]rio|agradecemos\s+(o\s+seu\s+)?contato|estamos\s+ausentes|no\s+momento\s+n[aã]o\s+(estamos|podemos)\s+atend|digite\s+\d|selecione\s+uma\s+op[cç][aã]o|agradece\s+(o\s+seu\s+|seu\s+)?contato|no\s+momento\s+n[aã]o\s+(consigo|posso)\s+(responder|atender)|aviso\s+claro|sua\s+linha\s+.*bloqueada|atendimentos?\s+em\s+)/i;
-export const ehRecusaOuAutomatica = (texto: string | null): boolean => !!texto && (RECUSA.test(texto) || AUTOMATICA.test(texto));
+const AGRADECIMENTO_SOLTO = /^\s*(entendi|entendido|claro|bom dia|boa tarde|boa noite|ok|okay|obrigad[oa]|blz|beleza|certo|tudo bem|sim)[\s.!]*$/i;
+const LINK_OU_PRECO = /(https?:\/\/|www\.|R\$\s?\d)/i;
+/** Recusa, resposta automática, SMS de operadora, spam (link ou preço sem pergunta), 1 caractere e "Entendi/Claro/Bom dia" soltos: não pedem retorno. */
+export const ehRecusaOuAutomatica = (texto: string | null): boolean => {
+  if (!texto) return false;
+  const t = texto.trim();
+  if (t.length <= 1 || /^[?!.\s]+$/.test(t)) return true;
+  if (RECUSA.test(t) || AUTOMATICA.test(t) || AGRADECIMENTO_SOLTO.test(t)) return true;
+  return LINK_OU_PRECO.test(t) && !t.includes("?");
+};
 
 const previa = (t: string | null): string | null => (t ? t.replace(/\s+/g, " ").trim().slice(0, 140) : null);
 
