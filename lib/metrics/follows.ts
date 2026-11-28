@@ -59,7 +59,7 @@ const diaSP = (iso: string): string => new Date(iso).toLocaleDateString("en-CA",
 const diffDias = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / MS_POR_DIA);
 
 const RECUSA = /\b(n[aã]o,?\s+(obrigad[oa]|tenho\s+interesse|quero|preciso)|sem\s+interesse|n[aã]o\s+me\s+(chame|envie|mande)|pare\s+de\s+(enviar|mandar)|sair|descadastr)/i;
-const AUTOMATICA = /(mensagem\s+autom[aá]tica|resposta\s+autom[aá]tica|hor[aá]rio\s+de\s+atendimento|fora\s+do\s+hor[aá]rio|agradecemos\s+(o\s+seu\s+)?contato|estamos\s+ausentes|no\s+momento\s+n[aã]o\s+(estamos|podemos)\s+atend|digite\s+\d|selecione\s+uma\s+op[cç][aã]o)/i;
+const AUTOMATICA = /(mensagem\s+autom[aá]tica|resposta\s+autom[aá]tica|hor[aá]rio\s+de\s+atendimento|fora\s+do\s+hor[aá]rio|agradecemos\s+(o\s+seu\s+)?contato|estamos\s+ausentes|no\s+momento\s+n[aã]o\s+(estamos|podemos)\s+atend|digite\s+\d|selecione\s+uma\s+op[cç][aã]o|agradece\s+(o\s+seu\s+|seu\s+)?contato|no\s+momento\s+n[aã]o\s+(consigo|posso)\s+(responder|atender)|aviso\s+claro|sua\s+linha\s+.*bloqueada|atendimentos?\s+em\s+)/i;
 export const ehRecusaOuAutomatica = (texto: string | null): boolean => !!texto && (RECUSA.test(texto) || AUTOMATICA.test(texto));
 
 const previa = (t: string | null): string | null => (t ? t.replace(/\s+/g, " ").trim().slice(0, 140) : null);

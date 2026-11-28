@@ -34,6 +34,7 @@ describe("calcularFollows", () => {
     const f = fila([
       msg("a", "outbound", "2026-11-25T15:00:00Z"), msg("a", "inbound", "2026-11-27T15:00:00Z", "Não, obrigado"),
       msg("b", "outbound", "2026-11-25T15:00:00Z"), msg("b", "inbound", "2026-11-27T15:00:00Z", "Mensagem automática: fora do horário de atendimento"),
+      msg("c", "outbound", "2026-11-25T15:00:00Z"), msg("c", "inbound", "2026-11-27T15:00:00Z", "Olá! A Dra. Giseli agradece seu contato. No momento não consigo responder"),
     ], "2026-11-28");
     expect(f.itens).toHaveLength(0);
   });
