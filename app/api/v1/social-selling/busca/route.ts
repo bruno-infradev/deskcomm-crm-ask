@@ -12,11 +12,17 @@ import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { ESPECIALIDADES } from "@/lib/metrics/social-selling";
 import { cacheValido, chaveDeCache, filtrarEPontuar, LIMITE_DIARIO_PADRAO, montarTermo, restanteDaCota, type PerfilBruto } from "@/lib/social-selling/busca";
-import { ApifyIndisponivel, buscarPerfisNoApify } from "@/lib/social-selling/apify";
+import { ApifyIndisponivel, buscarPerfisNoApify, RESULTADOS_POR_BUSCA } from "@/lib/social-selling/apify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 150;
+export const maxDuration = 300;
+
+/** Cada busca entrega este tanto de perfis válidos (limitado pela cota que sobrou). */
+const PERFIS_POR_BUSCA = 20;
+const MAX_RODADAS = 3;
+/** Não abre outra rodada depois disso: cada rodada leva até ~2 min e o limite da rota é 300 s. */
+const PRAZO_NOVA_RODADA_MS = 100_000;
 
 const buscaSchema = z
   .object({
@@ -64,33 +70,47 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (antes.restante === 0) return fail("rate_limited", `Você já usou ${antes.usados} de ${antes.limite} perfis hoje. A cota volta à meia-noite (horário de São Paulo).`, 429, { requestId });
 
   const admin = createAdminClient();
-  const { data: conhecidos } = await admin.from("social_selling_prospectos" as never).select("username").eq("organization_id", orgId);
-  const jaConhecidos = new Set(((conhecidos ?? []) as Array<{ username: string }>).map((c) => c.username));
+  const [{ data: conhecidos }, { data: marcados }] = await Promise.all([
+    admin.from("social_selling_prospectos" as never).select("username").eq("organization_id", orgId),
+    admin.from("social_selling_perfis_marcados" as never).select("username").eq("organization_id", orgId),
+  ]);
+  const jaConhecidos = new Set([...((conhecidos ?? []) as Array<{ username: string }>), ...((marcados ?? []) as Array<{ username: string }>)].map((c) => c.username));
   const chave = chaveDeCache(termo);
   const { data: emCache } = await admin.from("social_selling_busca_cache" as never).select("resultados, created_at").eq("organization_id", orgId).eq("chave", chave).maybeSingle();
   const cache = emCache as { resultados: PerfilBruto[]; created_at: string } | null;
-  let brutos: PerfilBruto[];
-  let doCache = false;
-  if (cache && !parsed.data.atualizar && cacheValido(cache.created_at)) {
-    brutos = cache.resultados;
-    doCache = true;
-  } else {
+  const usarCache = Boolean(cache && !parsed.data.atualizar && cacheValido(cache.created_at));
+  let brutos: PerfilBruto[] = usarCache ? (cache as { resultados: PerfilBruto[] }).resultados : [];
+  const alvo = Math.min(PERFIS_POR_BUSCA, antes.restante);
+  const inicio = Date.now();
+  let apifyUsado = false;
+  let esgotou = false;
+  let { perfis, excluidos } = filtrarEPontuar(brutos, jaConhecidos, { especialidade: parsed.data.especialidade, cidade: parsed.data.cidade });
+  // Os já abordados, excluídos ou em fila não contam: se o filtro tirou gente, busca mais até completar o alvo.
+  for (let rodada = 1; rodada <= MAX_RODADAS && perfis.length < alvo; rodada++) {
+    if (rodada > 1 && Date.now() - inicio > PRAZO_NOVA_RODADA_MS) break;
+    const vistos = new Set([...jaConhecidos, ...brutos.map((b) => b.username.toLowerCase())]);
+    let novos: PerfilBruto[];
     try {
-      brutos = await buscarPerfisNoApify(termo, process.env.APIFY_TOKEN, jaConhecidos);
+      novos = await buscarPerfisNoApify(termo, process.env.APIFY_TOKEN, vistos, fetch, RESULTADOS_POR_BUSCA * 2 * (rodada + (usarCache ? 1 : 0)));
     } catch (e) {
+      if (perfis.length > 0) break;
       const mensagem = e instanceof ApifyIndisponivel ? e.message : "Não consegui falar com o motor de busca. Tente de novo em instantes.";
       return fail("upstream_unavailable", mensagem, 502, { requestId });
     }
-    await admin.from("social_selling_busca_cache" as never).upsert({ organization_id: orgId, chave, resultados: brutos, created_at: new Date().toISOString() } as never, { onConflict: "organization_id,chave" });
+    apifyUsado = true;
+    if (novos.length === 0) { esgotou = true; break; }
+    brutos = [...brutos, ...novos];
+    ({ perfis, excluidos } = filtrarEPontuar(brutos, jaConhecidos, { especialidade: parsed.data.especialidade, cidade: parsed.data.cidade }));
   }
-
-  const { perfis, excluidos } = filtrarEPontuar(brutos, jaConhecidos, { especialidade: parsed.data.especialidade, cidade: parsed.data.cidade });
-  const candidatos = perfis.slice(0, antes.restante);
+  if (apifyUsado) await admin.from("social_selling_busca_cache" as never).upsert({ organization_id: orgId, chave, resultados: brutos, created_at: usarCache && cache ? cache.created_at : new Date().toISOString() } as never, { onConflict: "organization_id,chave" });
+  const doCache = usarCache && !apifyUsado;
+  const candidatos = perfis.slice(0, alvo);
   const { data: concedido, error } = await admin.rpc("social_selling_consumir_cota" as never, { p_org: orgId, p_user: authz.user.id, p_dia: hojeEmSP(), p_pedido: candidatos.length, p_limite: antes.limite } as never);
   if (error) return fail("internal_error", (error as { message: string }).message, 500, { requestId });
   const entregues = candidatos.slice(0, Number(concedido ?? 0));
   const usados = antes.usados + entregues.length;
-  return ok({ termo, do_cache: doCache, perfis: entregues, excluidos: excluidos.length, motivos_exclusao: excluidos.slice(0, 15), limite: antes.limite, usados, restante: restanteDaCota(usados, antes.limite) }, { requestId });
+  const aviso = entregues.length < Math.min(PERFIS_POR_BUSCA, antes.restante) ? `Só achei ${entregues.length} perfil(is) novo(s) dentro do público${esgotou ? "" : " no tempo da busca"}. Amplie a cidade ou mude a palavra-chave para achar mais.` : null;
+  return ok({ termo, do_cache: doCache, aviso, perfis: entregues, excluidos: excluidos.length, motivos_exclusao: excluidos.slice(0, 15), limite: antes.limite, usados, restante: restanteDaCota(usados, antes.limite) }, { requestId });
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {

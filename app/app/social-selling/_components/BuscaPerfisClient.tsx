@@ -50,7 +50,7 @@ export function BuscaPerfisClient() {
       if (!r.ok) { setAviso(j?.error?.message ?? "Não consegui buscar."); await carregarUso(); return; }
       setResultado(j.data.perfis as Perfil[]);
       setUso({ limite: j.data.limite, usados: j.data.usados, restante: j.data.restante });
-      setRodape(`${j.data.do_cache ? "Resultado guardado de uma busca recente (sem custo). " : ""}${j.data.excluidos} perfis ficaram de fora (fora do público, grandes demais ou já abordados).`);
+      setRodape(`${j.data.aviso ? `${j.data.aviso} ` : ""}${j.data.do_cache ? "Resultado guardado de uma busca recente (sem custo). " : ""}${j.data.excluidos} perfis ficaram de fora (fora do público, grandes demais ou já abordados).`);
     } finally { setBuscando(false); }
   }
   async function adicionar(p: Perfil | { username: string; nome: string; seguidores: number | null; especialidade: string; cidade: string; nota: number; produto: string; mensagem: string; versao_roteiro: string }) {
@@ -61,6 +61,14 @@ export function BuscaPerfisClient() {
     if (!r.ok) { setAviso(j?.error?.message ?? "Não consegui adicionar."); return; }
     setAviso(j.data.ja_estava ? "Esse perfil já estava na sua fila." : `@${p.username} entrou na sua fila.`);
     await carregarFila();
+  }
+  async function marcar(p: Perfil, motivo: "abordado" | "excluido") {
+    setAviso(null);
+    const r = await fetch("/api/v1/social-selling/marcar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: p.username, nome: p.nome, motivo }) });
+    const j = await r.json();
+    if (!r.ok) { setAviso(j?.error?.message ?? "Não consegui marcar."); return; }
+    setResultado((atual) => (atual ?? []).filter((x) => x.username !== p.username));
+    setAviso(motivo === "abordado" ? `@${p.username} marcado como já abordado: não volta mais em nenhuma busca.` : `@${p.username} excluído: não volta mais em nenhuma busca.`);
   }
   async function mudarStatus(id: string, status: string) {
     const r = await fetch("/api/v1/social-selling/prospectos", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status }) });
@@ -119,7 +127,11 @@ export function BuscaPerfisClient() {
                   <p className="text-xs text-muted-foreground">Por que a nota: {p.motivo}.{p.ultimo_post ? ` Último post: ${p.ultimo_post.slice(0, 10)}.` : ""}</p>
                   <button type="button" onClick={() => setAberto(aberto === p.username ? null : p.username)} className="self-start text-sm underline">{aberto === p.username ? "Esconder a primeira mensagem" : "Ver a primeira mensagem (3 passos)"}</button>
                   {aberto === p.username && <pre className="whitespace-pre-wrap rounded-md bg-muted p-3 text-sm">{p.mensagem}</pre>}
-                  <div><button type="button" disabled={naFila} onClick={() => void adicionar(p)} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-50">{naFila ? "Na sua fila" : "Adicionar à minha fila"}</button></div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={naFila} onClick={() => void adicionar(p)} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-50">{naFila ? "Na sua fila" : "Adicionar à minha fila"}</button>
+                    <button type="button" onClick={() => void marcar(p, "abordado")} className="rounded-md border px-3 py-1.5 text-sm">Já abordei</button>
+                    <button type="button" onClick={() => void marcar(p, "excluido")} className="rounded-md border px-3 py-1.5 text-sm text-destructive">Não é o perfil (excluir)</button>
+                  </div>
                 </CardContent>
               </Card>
             );
