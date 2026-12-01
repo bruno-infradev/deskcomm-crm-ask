@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { avaliarPerfil, cacheValido, chaveDeCache, filtrarEPontuar, montarTermo, restanteDaCota } from "./busca";
+import { avaliarPerfil, cacheValido, chaveDeCache, filtrarEPontuar, montarTermo, restanteDaCota, termoParaInstagram } from "./busca";
 
 const AGORA = new Date("2026-11-25T12:00:00Z");
 const derma = { username: "Dra.Fulana", fullName: "Dra. Fulana | Dermatologista Maringá", biography: "Dermatologista SBD\nBotox | Laser\nCRM 12345 RQE 6789\nMaringá - PR", followersCount: 8000, externalUrls: [], latestPosts: [{ timestamp: "2026-09-01T10:00:00Z" }] };
@@ -43,5 +43,16 @@ describe("busca de perfis do social selling", () => {
   it("calcula o que resta da cota diária", () => {
     expect(restanteDaCota(12, 20)).toBe(8);
     expect(restanteDaCota(25, 20)).toBe(0);
+  });
+  it("tira a UF do termo enviado ao Instagram, que com ela devolve só ~10 perfis", () => {
+    expect(termoParaInstagram("dermatologista Maringá PR")).toBe("dermatologista Maringá");
+    expect(termoParaInstagram("dermatologista Maringá")).toBe("dermatologista Maringá");
+    expect(termoParaInstagram("dermatologista")).toBe("dermatologista");
+  });
+  it("não mostra de novo perfil já marcado, e só os marcados saem", () => {
+    const outro = { ...derma, username: "dra.outra" };
+    const { perfis, excluidos } = filtrarEPontuar([derma, outro], new Set(["dra.fulana"]), { agora: AGORA });
+    expect(perfis.map((p) => p.username)).toEqual(["dra.outra"]);
+    expect(excluidos).toHaveLength(1);
   });
 });

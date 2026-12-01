@@ -11,7 +11,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { ESPECIALIDADES } from "@/lib/metrics/social-selling";
-import { cacheValido, chaveDeCache, filtrarEPontuar, LIMITE_DIARIO_PADRAO, montarTermo, restanteDaCota, type PerfilBruto } from "@/lib/social-selling/busca";
+import { cacheValido, chaveDeCache, filtrarEPontuar, LIMITE_DIARIO_PADRAO, montarTermo, restanteDaCota, termoParaInstagram, type PerfilBruto } from "@/lib/social-selling/busca";
 import { ApifyIndisponivel, buscarPerfisNoApify, RESULTADOS_POR_BUSCA } from "@/lib/social-selling/apify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const vistos = new Set([...jaConhecidos, ...brutos.map((b) => b.username.toLowerCase())]);
     let novos: PerfilBruto[];
     try {
-      novos = await buscarPerfisNoApify(termo, process.env.APIFY_TOKEN, vistos, fetch, RESULTADOS_POR_BUSCA * 2 * (rodada + (usarCache ? 1 : 0)));
+      novos = await buscarPerfisNoApify(termoParaInstagram(termo), process.env.APIFY_TOKEN, vistos, fetch, RESULTADOS_POR_BUSCA * 2 * (rodada + (usarCache ? 1 : 0)));
     } catch (e) {
       if (perfis.length > 0) break;
       const mensagem = e instanceof ApifyIndisponivel ? e.message : "Não consegui falar com o motor de busca. Tente de novo em instantes.";
