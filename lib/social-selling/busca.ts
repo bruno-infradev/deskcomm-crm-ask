@@ -149,6 +149,11 @@ function ultimoPostEm(p: PerfilBruto): string | null {
   return datas.length ? (datas[datas.length - 1] ?? null) : null;
 }
 
+/** A busca do Instagram não filtra país: "medicina estética" sem cidade traz México, Colômbia, Peru e Espanha. */
+const SINAL_ESPANHOL = /\b(y|con|del|cirujan[oa]|dermatolog[ií]a|tratamientos|nuestros|longevidad|nutrici[oó]n|bariatr[ií]a|\w+ci[oó]n|M[eé]xico|Per[uú]|Colombia|Argentina|Chile|Espa[ñn]a|Madrid|Sevilla|Barcelona|Lima|Bogot[aá]|Medell[ií]n|Barranquilla|Puebla|Hermosillo|CDMX|Guadalajara|Monterrey|Quito|Caracas|Montevideo|Buenos Aires)\b/i;
+const SINAL_BRASIL = /\b(CRM|RQE|Brasil|voc[eê]|n[aã]o|atendimento|consult[oó]rio|agende|sa[uú]de)\b|[çã]|[-/,]\s?(AC|AL|AM|AP|BA|CE|DF|ES|GO|MA|MG|MS|MT|PA|PB|PE|PI|PR|RJ|RN|RO|RR|RS|SC|SE|SP|TO)\b/;
+export const pareceForaDoBrasil = (texto: string): boolean => SINAL_ESPANHOL.test(texto) && !SINAL_BRASIL.test(texto);
+
 export interface Exclusao { username: string; motivo: string }
 
 /** Pontua um perfil de 0 a 10 com o motivo, ou devolve a razão de exclusão. */
@@ -161,6 +166,7 @@ export function avaliarPerfil(p: PerfilBruto, opcoes: { especialidade?: string; 
   if (!username) return fora("sem usuário");
   for (const [rotulo, regra] of EXCLUIDOS) if (regra.test(texto) && !/\bm[eé]dic[oa]\b/i.test(texto)) return fora(`fora do público (${rotulo})`);
   if (EXCLUIDOS[0] && EXCLUIDOS[0][1].test(texto)) return fora("fora do público (dentista)");
+  if (pareceForaDoBrasil(texto)) return fora("parece fora do Brasil (bio em espanhol, sem CRM, UF ou português)");
   if (!SINAL_MEDICO.test(texto)) return fora("não parece médico (sem médico, Dr., Dra., CRM ou RQE na bio)");
   const seguidores = seguidoresDe(p);
   if (seguidores !== null && seguidores > SEGUIDORES_MAXIMO) return fora(`já grande (${seguidores} seguidores, acima de ${SEGUIDORES_MAXIMO})`);

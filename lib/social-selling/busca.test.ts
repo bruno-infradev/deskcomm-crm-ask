@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { avaliarPerfil, cacheValido, chaveDeCache, filtrarEPontuar, montarTermo, restanteDaCota, termoParaInstagram, termosDeBusca } from "./busca";
+import { avaliarPerfil, cacheValido, chaveDeCache, filtrarEPontuar, montarTermo, restanteDaCota, termoParaInstagram, termosDeBusca, pareceForaDoBrasil } from "./busca";
 
 const AGORA = new Date("2026-11-25T12:00:00Z");
 const derma = { username: "Dra.Fulana", fullName: "Dra. Fulana | Dermatologista Maringá", biography: "Dermatologista SBD\nBotox | Laser\nCRM 12345 RQE 6789\nMaringá - PR", followersCount: 8000, externalUrls: [], latestPosts: [{ timestamp: "2026-09-01T10:00:00Z" }] };
 
 describe("busca de perfis do social selling", () => {
+  it("tira médico de fora do Brasil e mantém o brasileiro", () => {
+    expect(pareceForaDoBrasil("Dra. Macarena Alcalá | Medicina Estética y Capilar\nMédica especializada en Medicina Estética y Salud Capilar | Sevilla")).toBe(true);
+    expect(pareceForaDoBrasil("Médica Cirujana Ced 11056215 Medicina Estética y Longevidad")).toBe(true);
+    expect(pareceForaDoBrasil("Dra Anne Benatti Carvalho | Medicina Estética e Tricologia\nCRM-PR 12345")).toBe(false);
+    expect(pareceForaDoBrasil("Dra. Fulana | Dermatologista Maringá\nBotox | Laser\nMaringá - PR")).toBe(false);
+  });
   it("tenta sem a cidade quando especialidade + cidade pequena volta vazio", () => {
     expect(termosDeBusca({ especialidade: "Medicina estética", cidade: "Cianorte" })).toEqual(["medicina estética Cianorte", "medicina estética"]);
     expect(termosDeBusca({ especialidade: "Dermatologia", cidade: "Maringá PR" })).toEqual(["dermatologista Maringá", "dermatologista"]);
