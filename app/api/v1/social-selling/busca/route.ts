@@ -11,7 +11,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { ESPECIALIDADES } from "@/lib/metrics/social-selling";
-import { cacheValido, chaveDeCache, filtrarEPontuar, LIMITE_DIARIO_PADRAO, montarTermo, restanteDaCota, termoParaInstagram, type PerfilBruto } from "@/lib/social-selling/busca";
+import { cacheValido, chaveDeCache, filtrarEPontuar, LIMITE_DIARIO_PADRAO, montarTermo, restanteDaCota, termosDeBusca, type PerfilBruto } from "@/lib/social-selling/busca";
 import { ApifyIndisponivel, buscarPerfisNoApify, RESULTADOS_POR_BUSCA } from "@/lib/social-selling/apify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -82,6 +82,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   let brutos: PerfilBruto[] = usarCache ? (cache as { resultados: PerfilBruto[] }).resultados : [];
   const alvo = Math.min(PERFIS_POR_BUSCA, antes.restante);
   const inicio = Date.now();
+  const termos = termosDeBusca(parsed.data);
+  let indiceTermo = 0;
+  let semCidade = false;
   let apifyUsado = false;
   let esgotou = false;
   let { perfis, excluidos } = filtrarEPontuar(brutos, jaConhecidos, { especialidade: parsed.data.especialidade, cidade: parsed.data.cidade });
@@ -89,14 +92,25 @@ export async function POST(req: NextRequest): Promise<Response> {
   for (let rodada = 1; rodada <= MAX_RODADAS && perfis.length < alvo; rodada++) {
     if (rodada > 1 && Date.now() - inicio > PRAZO_NOVA_RODADA_MS) break;
     const vistos = new Set([...jaConhecidos, ...brutos.map((b) => b.username.toLowerCase())]);
-    let novos: PerfilBruto[];
-    try {
-      novos = await buscarPerfisNoApify(termoParaInstagram(termo), process.env.APIFY_TOKEN, vistos, fetch, RESULTADOS_POR_BUSCA * 2 * (rodada + (usarCache ? 1 : 0)));
-    } catch (e) {
+    let novos: PerfilBruto[] | null = null;
+    let erro: unknown = null;
+    // Cidade pequena junto da especialidade volta vazio no Instagram: tenta de novo sem a cidade antes de desistir.
+    for (const tentativa of termos.slice(indiceTermo)) {
+      try {
+        novos = await buscarPerfisNoApify(tentativa, process.env.APIFY_TOKEN, vistos, fetch, RESULTADOS_POR_BUSCA * 2 * (rodada + (usarCache ? 1 : 0)));
+        break;
+      } catch (e) {
+        erro = e;
+        if (e instanceof ApifyIndisponivel && /limite mensal/i.test(e.message)) break;
+        indiceTermo++;
+      }
+    }
+    if (!novos) {
       if (perfis.length > 0) break;
-      const mensagem = e instanceof ApifyIndisponivel ? e.message : "Não consegui falar com o motor de busca. Tente de novo em instantes.";
+      const mensagem = erro instanceof ApifyIndisponivel ? erro.message : "Não consegui falar com o motor de busca. Tente de novo em instantes.";
       return fail("upstream_unavailable", mensagem, 502, { requestId });
     }
+    if (indiceTermo > 0) semCidade = true;
     apifyUsado = true;
     if (novos.length === 0) { esgotou = true; break; }
     brutos = [...brutos, ...novos];
@@ -110,7 +124,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   const entregues = candidatos.slice(0, Number(concedido ?? 0));
   const usados = antes.usados + entregues.length;
   const aviso = entregues.length < Math.min(PERFIS_POR_BUSCA, antes.restante) ? `Só achei ${entregues.length} perfil(is) novo(s) dentro do público${esgotou ? "" : " no tempo da busca"}. Amplie a cidade ou mude a palavra-chave para achar mais.` : null;
-  return ok({ termo, do_cache: doCache, aviso, perfis: entregues, excluidos: excluidos.length, motivos_exclusao: excluidos.slice(0, 15), limite: antes.limite, usados, restante: restanteDaCota(usados, antes.limite) }, { requestId });
+  const avisoCidade = semCidade ? `O Instagram não achou nada para "${termos[0]}", então busquei sem a cidade; a cidade de cada perfil aparece no cartão.` : null;
+  const avisoFinal = [avisoCidade, aviso].filter(Boolean).join(" ") || null;
+  return ok({ termo, do_cache: doCache, aviso: avisoFinal, perfis: entregues, excluidos: excluidos.length, motivos_exclusao: excluidos.slice(0, 15), limite: antes.limite, usados, restante: restanteDaCota(usados, antes.limite) }, { requestId });
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {

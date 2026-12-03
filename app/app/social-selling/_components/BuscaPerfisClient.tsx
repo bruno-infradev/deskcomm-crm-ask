@@ -101,7 +101,7 @@ export function BuscaPerfisClient() {
             <button type="button" disabled={buscando || bloqueado} onClick={() => void buscar()} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50">{buscando ? "Buscando... (até 1 min)" : "Buscar"}</button>
             {resultado && !buscando && !bloqueado && <button type="button" onClick={() => void buscar(true)} className="rounded-md border px-3 py-2 text-sm">Buscar de novo (ignora o guardado)</button>}
             {bloqueado && <span className="text-sm text-destructive">Você usou os {uso?.limite} perfis de hoje. A cota volta à meia-noite (São Paulo).</span>}
-            {aviso && <span className="text-sm text-muted-foreground">{aviso}</span>}
+            {aviso && <span role="alert" className="text-sm font-medium text-destructive">{aviso}</span>}
           </div>
         </CardContent>
       </Card>

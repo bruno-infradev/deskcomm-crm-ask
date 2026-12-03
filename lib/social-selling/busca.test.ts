@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { avaliarPerfil, cacheValido, chaveDeCache, filtrarEPontuar, montarTermo, restanteDaCota, termoParaInstagram } from "./busca";
+import { avaliarPerfil, cacheValido, chaveDeCache, filtrarEPontuar, montarTermo, restanteDaCota, termoParaInstagram, termosDeBusca } from "./busca";
 
 const AGORA = new Date("2026-11-25T12:00:00Z");
 const derma = { username: "Dra.Fulana", fullName: "Dra. Fulana | Dermatologista Maringá", biography: "Dermatologista SBD\nBotox | Laser\nCRM 12345 RQE 6789\nMaringá - PR", followersCount: 8000, externalUrls: [], latestPosts: [{ timestamp: "2026-09-01T10:00:00Z" }] };
 
 describe("busca de perfis do social selling", () => {
+  it("tenta sem a cidade quando especialidade + cidade pequena volta vazio", () => {
+    expect(termosDeBusca({ especialidade: "Medicina estética", cidade: "Cianorte" })).toEqual(["medicina estética Cianorte", "medicina estética"]);
+    expect(termosDeBusca({ especialidade: "Dermatologia", cidade: "Maringá PR" })).toEqual(["dermatologista Maringá", "dermatologista"]);
+    expect(termosDeBusca({ especialidade: "Dermatologia" })).toEqual(["dermatologista"]);
+  });
+
   it("pontua médico com margem e explica o motivo", () => {
     const r = avaliarPerfil(derma, { agora: AGORA });
     if (!("perfil" in r)) throw new Error("devia pontuar");

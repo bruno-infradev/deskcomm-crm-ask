@@ -97,7 +97,17 @@ export function montarTermo(entrada: { especialidade?: string; cidade?: string; 
 /** O Instagram devolve só ~10 usuários quando o termo termina em UF ("dermatologista Maringá PR") e ~50 sem ela: tira a UF da busca (o filtro de cidade continua usando a UF). */
 export const termoParaInstagram = (termo: string): string => termo.replace(/[\s,/-]+[A-Z]{2}$/, "").trim() || termo;
 
-export const chaveDeCache = (termo: string): string => `user:${normalizar(termo)}`;
+/**
+ * Termos a tentar no Instagram, do mais específico ao mais amplo. Especialidade + cidade pequena ("dermatologista Cianorte")
+ * volta vazio (o ator falha com 404), então a segunda tentativa vai sem a cidade; a cidade continua no filtro e na nota.
+ */
+export function termosDeBusca(entrada: { especialidade?: string; cidade?: string; palavra?: string }): string[] {
+  const comCidade = termoParaInstagram(montarTermo(entrada));
+  const semCidade = montarTermo({ ...entrada, cidade: "" });
+  return [...new Set([comCidade, semCidade].filter(Boolean))];
+}
+
+export const chaveDeCache =(termo: string): string => `user:${normalizar(termo)}`;
 export const cacheValido = (criadoEm: string, agora: Date = new Date()): boolean =>
   agora.getTime() - new Date(criadoEm).getTime() < VALIDADE_CACHE_DIAS * MS_POR_DIA;
 
